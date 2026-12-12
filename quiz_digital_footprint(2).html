@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Цифровой след: викторина</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; color: #eee;
+  }
+  .card {
+    background: #fff; color: #222;
+    border-radius: 16px; max-width: 640px; width: 100%;
+    padding: 32px; box-shadow: 0 10px 40px rgba(0,0,0,.4);
+  }
+  .bar { height: 8px; background: #e0e0e0; border-radius: 4px; margin-bottom: 24px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #4f8cff; border-radius: 4px; transition: width .3s; }
+  .qnum { color: #888; font-size: 14px; margin-bottom: 8px; }
+  h1 { font-size: 26px; margin-bottom: 8px; color: #16213e; }
+  h2 { font-size: 20px; line-height: 1.4; margin-bottom: 20px; color: #16213e; }
+  .opt {
+    display: block; width: 100%; text-align: left; font-size: 16px;
+    background: #f4f6fa; border: 2px solid #e0e4ec; border-radius: 10px;
+    padding: 13px 16px; margin-bottom: 10px; cursor: pointer; color: #222;
+    transition: background .15s, border-color .15s;
+  }
+  .opt:hover:not(:disabled) { background: #e8eefc; border-color: #4f8cff; }
+  .opt:disabled { cursor: default; }
+  .opt.correct { background: #e3f7e6; border-color: #2eae4e; color: #1b6b2f; }
+  .opt.wrong { background: #fdeaea; border-color: #d94343; color: #a02626; }
+  .verdict { font-size: 18px; font-weight: 700; margin: 12px 0 4px; }
+  .verdict.ok { color: #2eae4e; } .verdict.no { color: #d94343; }
+  .expl { background: #f4f6fa; border-left: 4px solid #4f8cff; border-radius: 6px;
+          padding: 12px 14px; margin: 10px 0 18px; font-size: 15px; line-height: 1.5; color: #333; }
+  .btn {
+    display: block; width: 100%; background: #4f8cff; color: #fff; border: none;
+    font-size: 17px; font-weight: 600; padding: 14px; border-radius: 10px; cursor: pointer;
+  }
+  .btn:hover { background: #3d7aee; }
+  .hidden { display: none; }
+  .final-score { font-size: 40px; font-weight: 800; color: #4f8cff; margin: 10px 0; }
+  .final-msg { font-size: 17px; line-height: 1.5; margin-bottom: 22px; color: #333; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="bar"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+
+  <div id="quizPart">
+    <div class="qnum" id="qNum"></div>
+    <h2 id="qText"></h2>
+    <div id="opts"></div>
+    <div id="feedback" class="hidden">
+      <div class="verdict" id="verdict"></div>
+      <div class="expl" id="expl"></div>
+      <button class="btn" id="nextBtn">Дальше</button>
+    </div>
+  </div>
+
+  <div id="finalPart" class="hidden">
+    <h1>Результат</h1>
+    <div class="final-score" id="finalScore"></div>
+    <div class="final-msg" id="finalMsg"></div>
+    <button class="btn" onclick="restart()">Начать заново</button>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [{"q": "1. Что такое цифровой след?", "options": ["Только информация, которую мы публикуем в социальных сетях", "Вся информация, которую мы оставляем в интернете, включая активные и пассивные данные", "Данные, которые собирают только спецслужбы", "Информация, которая хранится только на нашем устройстве"], "correct": 1, "explanation": "Цифровой след — это всё, что остаётся о нас в сети: и то, что мы публикуем сами, и то, что собирается без нашего участия."}, {"q": "2. Какой из примеров относится к пассивному цифровому следу?", "options": ["Публикация фото с геотегом", "Комментарий под постом", "Метаданные фотографии (модель камеры, GPS-координаты)", "Лайк на странице друга"], "correct": 2, "explanation": "Пассивный след собирается без нашего ведома: метаданные фото, IP-адрес, история браузера, GPS-данные. Всё остальное в списке мы оставляем сами — это активный след."}, {"q": "3. Какой инструмент позволяет найти другие страницы, где встречается то же самое изображение?", "options": ["Социальный граф", "Поиск по изображению (Google Images или Яндекс.Картинки)", "Анализ метаданных", "Проверка геотегов"], "correct": 1, "explanation": "Поиск по изображению показывает, где ещё встречалось это фото, — часто вместе с именем и профилем владельца."}, {"q": "4. Что можно узнать из метаданных фотографии, сделанной на телефон?", "options": ["Только дату и время съёмки", "Модель камеры, дату, время, иногда GPS-координаты", "Имя владельца телефона и его контакты", "Пароли от социальных сетей"], "correct": 1, "explanation": "В файле фото с телефона скрыты технические данные: модель камеры, дата и время, а иногда и координаты места съёмки."}, {"q": "5. Что произошло с японской айдол Адза Фудзисаки в 2025 году?", "options": ["Она случайно опубликовала фото с геотегом, и фанаты вычислили её адрес", "В отражении на фото фанаты заметили мужчину, вычислили его личность, и её уволили из-за запрета на романтические отношения", "Она потеряла телефон, и мошенники украли её данные", "Она стала жертвой хакеров, которые взломали её аккаунт"], "correct": 1, "explanation": "На фото со стаканом напитка в отражении заметили силуэт мужчины, вычислили его личность и место работы. Для айдолов романтические отношения часто запрещены контрактом — девушку уволили, парня тоже. Одно отражение разрушило две карьеры."}, {"q": "6. Сколько времени нужно, чтобы собрать полное досье на человека по открытым данным?", "options": ["1 час", "30 минут", "10 минут", "5 минут"], "correct": 2, "explanation": "Профиль по имени и аватару, поиск по фото, часовой пояс по времени публикаций, детали на снимках — полное досье собирается примерно за 10 минут, без всякого взлома."}, {"q": "7. Какая опасность связана с физической безопасностью из-за цифрового следа?", "options": ["Мошенники могут узнать ваши банковские реквизиты", "Зная адрес и маршруты, злоумышленник может совершить кражу или преследование", "Ваши старые фото могут увидеть коллеги", "Вас могут заблокировать в социальных сетях"], "correct": 1, "explanation": "Адрес, привычные маршруты и время, когда вас нет дома, — это прямой риск кражи, преследования и насилия."}, {"q": "8. Что рекомендуется сделать со старыми страницами (школьными, университетскими) для защиты цифрового следа?", "options": ["Оставить как есть, они не представляют опасности", "Восстановить доступ и удалить или закрыть их", "Перевести их на другой язык", "Добавить туда больше информации для полноты"], "correct": 1, "explanation": "Забытые старые аккаунты продолжают хранить личную информацию в открытом виде. Восстановите доступ и удалите или закройте их."}, {"q": "9. Что нужно сделать с геоданными в фотографиях для повышения безопасности?", "options": ["Всегда включать GPS для камеры, чтобы помнить места", "Отключить GPS для камеры, запретить сохранять геоданные в фото", "Публиковать фото с геоданными только в закрытом профиле", "Удалить все фотографии из интернета"], "correct": 1, "explanation": "Если камера сохраняет координаты в метаданных, каждое фото выдаёт точное место съёмки. Достаточно отключить GPS для камеры в настройках телефона."}, {"q": "10. Какой из перечисленных пунктов входит в чек-лист безопасности по цифровому следу?", "options": ["Проверить себя через поисковик (ввести имя и фамилию)", "Удалить все социальные сети", "Никогда не пользоваться интернетом", "Публиковать больше личной информации, чтобы быть открытым"], "correct": 0, "explanation": "Простой и полезный шаг: введите своё имя и фамилию в поисковик и посмотрите, что о вас видят посторонние. Полностью уходить из интернета не нужно — важно лишь осознанно подходить к публикациям и проверять настройки приватности."}];
+let current = 0, score = 0;
+
+function startQuiz() {
+  current = 0; score = 0;
+  document.getElementById("finalPart").classList.add("hidden");
+  document.getElementById("quizPart").classList.remove("hidden");
+  renderQuestion();
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function renderQuestion() {
+  const q = QUESTIONS[current];
+  document.getElementById("barFill").style.width = (current / QUESTIONS.length * 100) + "%";
+  document.getElementById("qNum").textContent = "Вопрос " + (current + 1) + " из " + QUESTIONS.length;
+  document.getElementById("qText").textContent = q.q;
+  const box = document.getElementById("opts");
+  box.innerHTML = "";
+  const order = shuffle([0, 1, 2, 3]);
+  order.forEach(function(origIdx) {
+    const b = document.createElement("button");
+    b.className = "opt";
+    b.textContent = q.options[origIdx];
+    b.onclick = function() { answer(b, origIdx); };
+    box.appendChild(b);
+  });
+  document.getElementById("feedback").classList.add("hidden");
+}
+
+function answer(btn, idx) {
+  const q = QUESTIONS[current];
+  const buttons = document.querySelectorAll("#opts .opt");
+  buttons.forEach(function(b) { b.disabled = true; });
+  const right = idx === q.correct;
+  if (right) score++;
+  btn.classList.add(right ? "correct" : "wrong");
+  buttons[q.correct].classList.add("correct");
+  const v = document.getElementById("verdict");
+  v.textContent = right ? "✓ Верно!" : "✗ Неверно";
+  v.className = "verdict " + (right ? "ok" : "no");
+  document.getElementById("expl").textContent = q.explanation;
+  document.getElementById("feedback").classList.remove("hidden");
+}
+
+document.getElementById("nextBtn").onclick = function() {
+  current++;
+  if (current < QUESTIONS.length) renderQuestion();
+  else showFinal();
+};
+
+function showFinal() {
+  document.getElementById("barFill").style.width = "100%";
+  document.getElementById("quizPart").classList.add("hidden");
+  const fp = document.getElementById("finalPart");
+  fp.classList.remove("hidden");
+  document.getElementById("finalScore").textContent = score + " из " + QUESTIONS.length;
+  let msg;
+  const pct = score / QUESTIONS.length;
+  if (pct === 1) msg = "Блестящий результат! Вы отлично понимаете, как работает цифровой след и как от него защищаться.";
+  else if (pct >= 0.8) msg = "Отличный уровень! Осталось освежить пару деталей — и ни один вопрос вас не застанет врасплох.";
+  else if (pct >= 0.6) msg = "Хорошая база. Загляните ещё раз в тему метаданных и мер защиты — там самое важное.";
+  else if (pct >= 0.4) msg = "Основы освоены, но тема стоит внимательнее: особенно про пассивный след и детали на фото.";
+  else msg = "Стоит пройтись по материалу ещё раз — вопрос цифровой безопасности того заслуживает.";
+  document.getElementById("finalMsg").textContent = msg;
+}
+
+function restart() { startQuiz(); }
+
+startQuiz();
+</script>
+</body>
+</html>
